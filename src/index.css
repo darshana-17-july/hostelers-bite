@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", ui-serif, Georgia, serif;
+}
+
+:root {
+  --bg-ivory: #faf7f2;
+  --bg-sand: #f2ece1;
+  --surface-card: #ffffff;
+  --forest: #1e4631;
+  --forest-dark: #153323;
+  --terracotta: #b86b35;
+  --saffron: #d49b35;
+  --ink: #1c231f;
+  --muted: #56625a;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}

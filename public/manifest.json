@@ -1,0 +1,16 @@
+{
+  "name": "Hosteler's Bite — Healthy Bites, Happy Lives!",
+  "short_name": "Hosteler's Bite",
+  "description": "BAMS doctor-formulated Ayurvedic & modern nutrition snacks for hostelers and students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#1e4631",
+  "icons": [
+    {
+      "src": "/images/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

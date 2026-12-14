@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+*.tsbuildinfo
+
+# Environment variables & secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+
+# Firebase local cache
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# Large local screen recordings & OS clutter
+*.mp4
+.DS_Store
+Thumbs.db
