@@ -13,20 +13,30 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const { pathname } = useLocation();
-  const { cartCount, setIsCartOpen, user } = useStore();
+  const { cartCount, setIsCartOpen, user, promoConfig, setIsOfferPopupOpen } = useStore();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#e6dfd2] bg-[#faf7f2]/95 backdrop-blur-md">
       <div className="bg-[#1e4631] px-4 py-1.5 text-center text-xs font-medium tracking-wide text-[#f6efe2]">
-        <span className="inline-flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setIsOfferPopupOpen(true)}
+          className="inline-flex flex-wrap items-center justify-center gap-1.5 hover:underline"
+        >
           <Sparkles className="h-3.5 w-3.5 text-[#e6b655]" />
-          Healthy Bites, Happy Lives! 🌿 • Free Delivery above ₹499 • Use code{" "}
-          <span className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white">
-            HOSTEL15
-          </span>{" "}
-          for 15% Off
-        </span>
+          Healthy Bites, Happy Lives! 🌿 • Free Delivery above ₹499
+          {promoConfig.enabled && (
+            <>
+              {" "}
+              • Use code{" "}
+              <span className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white">
+                {promoConfig.couponCode}
+              </span>{" "}
+              for {promoConfig.discountPercent}% Off
+            </>
+          )}
+        </button>
       </div>
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">

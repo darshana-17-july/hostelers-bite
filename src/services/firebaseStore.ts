@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   orderBy,
   query,
@@ -12,7 +13,14 @@ import {
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { PRODUCTS } from "@/data/products";
 import { ARTICLES } from "@/data/articles";
-import { BlogArticle, Enquiry, Order, OrderStatus, Product } from "@/types";
+import {
+  BlogArticle,
+  Enquiry,
+  Order,
+  OrderStatus,
+  Product,
+  PromoPopupConfig,
+} from "@/types";
 
 export const LOCAL_GALLERY_IMAGES = [
   { label: "Roasted Makhana Bowl", path: "/images/product-makhana.jpg" },
@@ -93,6 +101,35 @@ export async function submitEnquiryToStore(enquiry: Omit<Enquiry, "id" | "create
   };
   if (!isFirebaseConfigured || !db) return;
   await addDoc(collection(db, "enquiries"), payload);
+}
+
+export async function fetchEnquiriesFromStore(): Promise<Enquiry[]> {
+  if (!isFirebaseConfigured || !db) return [];
+  try {
+    const snap = await getDocs(collection(db, "enquiries"));
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<Enquiry, "id">),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPromoConfigFromStore(): Promise<PromoPopupConfig | null> {
+  if (!isFirebaseConfigured || !db) return null;
+  try {
+    const snap = await getDoc(doc(db, "settings", "promoPopup"));
+    if (!snap.exists()) return null;
+    return snap.data() as PromoPopupConfig;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePromoConfigToStore(config: PromoPopupConfig): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(doc(db, "settings", "promoPopup"), config);
 }
 
 export async function seedInitialCatalogToFirestore(): Promise<{

@@ -1,18 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Database,
+  Download,
+  FileJson,
+  FileSpreadsheet,
   Image as ImageIcon,
   Plus,
+  Printer,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
   LOCAL_GALLERY_IMAGES,
+  fetchEnquiriesFromStore,
   seedInitialCatalogToFirestore,
 } from "@/services/firebaseStore";
-import { OrderStatus, Product, ProductCategory } from "@/types";
+import {
+  FullBackupPayload,
+  downloadExcelWorkbookBackup,
+  downloadJsonBackup,
+  downloadOrdersCsv,
+  downloadProductsCsv,
+  openPrintablePdfBackup,
+} from "@/utils/backupExport";
+import { OrderStatus, Product, ProductCategory, PromoPopupConfig } from "@/types";
 
 const STATUS_OPTIONS: OrderStatus[] = [
   "Confirmed",
@@ -25,13 +39,27 @@ const STATUS_OPTIONS: OrderStatus[] = [
 export function AdminPage() {
   const {
     firebaseReady,
+    products,
+    articles,
     orders,
     updateOrderStatus,
     addCustomProduct,
+    promoConfig,
+    savePromoConfig,
+    setIsOfferPopupOpen,
     showToast,
   } = useStore();
 
   const [seedResult, setSeedResult] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  // Offer Popup & Coupon Editor State
+  const [popupDraft, setPopupDraft] = useState<PromoPopupConfig>(promoConfig);
+  useEffect(() => {
+    setPopupDraft(promoConfig);
+  }, [promoConfig]);
+
+  // Product Creator State
   const [name, setName] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [category, setCategory] =
@@ -57,6 +85,58 @@ export function AdminPage() {
       setSeedResult(
         err instanceof Error ? err.message : "Could not seed Firestore."
       );
+    }
+  };
+
+  const handleSavePopup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await savePromoConfig(popupDraft);
+  };
+
+  const buildBackupPayload = async (): Promise<FullBackupPayload> => {
+    const enquiries = await fetchEnquiriesFromStore();
+    return {
+      exportedAt: new Date().toISOString(),
+      brand: "Hosteler's Bite",
+      summary: {
+        totalProducts: products.length,
+        totalOrders: orders.length,
+        totalArticles: articles.length,
+        totalEnquiries: enquiries.length,
+        totalRevenue: orders.reduce((sum, o) => sum + o.total, 0),
+      },
+      promoPopup: promoConfig,
+      products,
+      orders,
+      articles,
+      enquiries,
+    };
+  };
+
+  const handleExport = async (
+    format: "json" | "excel" | "orders-csv" | "products-csv" | "pdf"
+  ) => {
+    setExporting(true);
+    try {
+      const payload = await buildBackupPayload();
+      if (format === "json") {
+        downloadJsonBackup(payload);
+        showToast("Downloaded full JSON backup");
+      } else if (format === "excel") {
+        downloadExcelWorkbookBackup(payload);
+        showToast("Downloaded All-in-One Excel (.xls) backup");
+      } else if (format === "orders-csv") {
+        downloadOrdersCsv(payload.orders);
+        showToast("Downloaded Orders Excel CSV");
+      } else if (format === "products-csv") {
+        downloadProductsCsv(payload.products);
+        showToast("Downloaded Products Excel CSV");
+      } else if (format === "pdf") {
+        openPrintablePdfBackup(payload);
+        showToast("Opened printable PDF backup report");
+      }
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -136,11 +216,11 @@ export function AdminPage() {
             BAMS Doctor &amp; Store Console
           </p>
           <h1 className="font-display mt-1 text-4xl font-bold text-[#1c231f]">
-            Firebase &amp; Local Catalog Manager
+            Firebase, Offers &amp; Backup Manager
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold ${
               firebaseReady
@@ -171,8 +251,268 @@ export function AdminPage() {
         </div>
       )}
 
+      {/* TOP ROW: Offer Popup Control + Full Data Backup */}
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        {/* Add Product with Local Image */}
+        {/* 1. Offer Popup & Coupon Manager */}
+        <div className="lg:col-span-6">
+          <div className="rounded-3xl border border-[#e6dfd2] bg-white p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-[#b86b35]" />
+                <h2 className="font-display text-2xl font-bold text-[#1c231f]">
+                  Offer Popup &amp; Coupon Code
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOfferPopupOpen(true)}
+                className="rounded-full border border-[#1e4631] px-3.5 py-1.5 text-xs font-bold text-[#1e4631] hover:bg-[#f2ece1]"
+              >
+                Preview Popup
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[#56625a]">
+              Set the popup offer (e.g., 25% OFF) and coupon code shown to visitors.
+              Saved to Firestore &amp; applied automatically in Cart/Checkout.
+            </p>
+
+            <form onSubmit={handleSavePopup} className="mt-5 space-y-3.5">
+              <label className="flex items-center justify-between rounded-2xl border border-[#e6dfd2] bg-[#faf7f2] px-4 py-3 text-xs font-bold text-[#1c231f]">
+                <span>Show Welcome Offer Popup to Visitors</span>
+                <input
+                  type="checkbox"
+                  checked={popupDraft.enabled}
+                  onChange={(e) =>
+                    setPopupDraft((prev) => ({
+                      ...prev,
+                      enabled: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#1e4631]"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="text-xs font-bold text-[#56625a]">
+                    Coupon Code *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={popupDraft.couponCode}
+                    onChange={(e) =>
+                      setPopupDraft((prev) => ({
+                        ...prev,
+                        couponCode: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    placeholder="HOSTEL25"
+                    className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-sm font-bold uppercase text-[#1e4631] focus:border-[#1e4631] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-[#56625a]">
+                    Discount % *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    required
+                    value={popupDraft.discountPercent}
+                    onChange={(e) =>
+                      setPopupDraft((prev) => ({
+                        ...prev,
+                        discountPercent: Number(e.target.value),
+                      }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-sm font-bold focus:border-[#1e4631] focus:outline-none"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-xs font-bold text-[#56625a]">
+                    Min Order (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={popupDraft.minOrder}
+                    onChange={(e) =>
+                      setPopupDraft((prev) => ({
+                        ...prev,
+                        minOrder: Number(e.target.value),
+                      }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-sm focus:border-[#1e4631] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#56625a]">
+                  Badge Label
+                </label>
+                <input
+                  type="text"
+                  value={popupDraft.badgeText}
+                  onChange={(e) =>
+                    setPopupDraft((prev) => ({
+                      ...prev,
+                      badgeText: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-sm focus:border-[#1e4631] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#56625a]">
+                  Popup Headline
+                </label>
+                <input
+                  type="text"
+                  value={popupDraft.title}
+                  onChange={(e) =>
+                    setPopupDraft((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-sm focus:border-[#1e4631] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#56625a]">
+                  Popup Subtitle
+                </label>
+                <textarea
+                  rows={2}
+                  value={popupDraft.subtitle}
+                  onChange={(e) =>
+                    setPopupDraft((prev) => ({
+                      ...prev,
+                      subtitle: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#d7ccb8] bg-[#faf7f2] px-3.5 py-2 text-xs focus:border-[#1e4631] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#1e4631] py-3 text-xs font-bold text-white hover:bg-[#153323]"
+              >
+                Save &amp; Publish Offer Popup
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* 2. Full Data Backup & Export */}
+        <div className="lg:col-span-6">
+          <div className="flex h-full flex-col justify-between rounded-3xl border border-[#e6dfd2] bg-white p-6">
+            <div>
+              <div className="flex items-center gap-2">
+                <Download className="h-5 w-5 text-[#1e4631]" />
+                <h2 className="font-display text-2xl font-bold text-[#1c231f]">
+                  Backup All Store Data
+                </h2>
+              </div>
+              <p className="mt-1 text-xs text-[#56625a]">
+                Download a complete snapshot of Orders, Products, Enquiries, Blogs,
+                and Offer Settings in Excel, JSON, or printable PDF format.
+              </p>
+
+              <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+                <div className="rounded-2xl bg-[#faf7f2] p-3">
+                  <p className="text-xs text-[#56625a]">Products</p>
+                  <p className="text-xl font-extrabold text-[#1e4631]">
+                    {products.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#faf7f2] p-3">
+                  <p className="text-xs text-[#56625a]">Orders</p>
+                  <p className="text-xl font-extrabold text-[#1e4631]">
+                    {orders.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#faf7f2] p-3">
+                  <p className="text-xs text-[#56625a]">Articles</p>
+                  <p className="text-xl font-extrabold text-[#1e4631]">
+                    {articles.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-3">
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => handleExport("excel")}
+                  className="flex w-full items-center justify-between rounded-2xl border border-[#1e4631] bg-[#1e4631] px-4 py-3.5 text-left text-xs font-bold text-white transition hover:bg-[#153323] disabled:opacity-60"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <FileSpreadsheet className="h-4 w-4 text-[#d49b35]" />
+                    Download All Data in Excel (.xls)
+                  </span>
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px]">
+                    Recommended
+                  </span>
+                </button>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => handleExport("orders-csv")}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[#d7ccb8] bg-[#faf7f2] px-4 py-3 text-xs font-bold text-[#1c231f] hover:border-[#1e4631]"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-[#1e4631]" />
+                    Orders CSV (Excel)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => handleExport("products-csv")}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[#d7ccb8] bg-[#faf7f2] px-4 py-3 text-xs font-bold text-[#1c231f] hover:border-[#1e4631]"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-[#1e4631]" />
+                    Products CSV (Excel)
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => handleExport("json")}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[#d7ccb8] bg-white px-4 py-3 text-xs font-bold text-[#1c231f] hover:border-[#1e4631]"
+                  >
+                    <FileJson className="h-4 w-4 text-[#b86b35]" />
+                    Full JSON Backup (.json)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => handleExport("pdf")}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[#d7ccb8] bg-white px-4 py-3 text-xs font-bold text-[#1c231f] hover:border-[#1e4631]"
+                  >
+                    <Printer className="h-4 w-4 text-[#b86b35]" />
+                    Save / Print PDF Report
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-5 rounded-2xl bg-[#f2ece1] px-4 py-3 text-[11px] text-[#56625a]">
+              Tip: When Firebase is connected, exports include live Firestore orders
+              and customer enquiries submitted on the Contact page.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* BOTTOM ROW: Add Product + Live Order Status */}
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <div className="rounded-3xl border border-[#e6dfd2] bg-white p-6">
             <div className="flex items-center gap-2">
@@ -183,7 +523,7 @@ export function AdminPage() {
             </div>
             <p className="mt-1 text-xs text-[#56625a]">
               Pick an existing image from <code>public/images/</code> or upload a
-              local image file directly (no Firebase Storage required).
+              local image file directly.
             </p>
 
             <form onSubmit={handleCreateProduct} className="mt-5 space-y-3.5">

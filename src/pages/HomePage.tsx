@@ -15,7 +15,7 @@ import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 
 export function HomePage() {
-  const { products, articles } = useStore();
+  const { products, articles, promoConfig, setIsOfferPopupOpen } = useStore();
   const featuredProducts = products.filter((p) => p.isFeatured).slice(0, 4);
   const comboProducts = products.filter((p) => p.isCombo);
   const latestArticles = articles.slice(0, 3);
@@ -114,20 +114,24 @@ export function HomePage() {
       {/* 2. SPECIAL OFFERS STRIP */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="flex items-center gap-4 rounded-3xl border border-[#e6dfd2] bg-[#1e4631] p-5 text-white">
+          <button
+            type="button"
+            onClick={() => setIsOfferPopupOpen(true)}
+            className="flex items-center gap-4 rounded-3xl border border-[#e6dfd2] bg-[#1e4631] p-5 text-left text-white transition hover:brightness-105"
+          >
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#d49b35] text-[#153323]">
               <Sparkles className="h-6 w-6" />
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#d49b35]">
-                Student Welcome Offer
+                {promoConfig.badgeText}
               </p>
               <p className="mt-0.5 text-sm font-semibold">
-                Flat 15% Off on all snacks with code{" "}
-                <span className="underline">HOSTEL15</span>
+                Flat {promoConfig.discountPercent}% Off on all snacks with code{" "}
+                <span className="underline">{promoConfig.couponCode}</span>
               </p>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-4 rounded-3xl border border-[#e6dfd2] bg-white p-5">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#f2ece1] text-[#b86b35]">

@@ -14,7 +14,7 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { BlogArticle, Order, OrderStatus, Product } from "@/types";
+import { BlogArticle, Order, OrderStatus, Product, PromoPopupConfig } from "@/types";
 import { PRODUCTS as DEFAULT_PRODUCTS } from "@/data/products";
 import { ARTICLES as DEFAULT_ARTICLES } from "@/data/articles";
 import { SAMPLE_ORDERS } from "@/data/orders";
@@ -24,7 +24,9 @@ import {
   fetchArticlesFromStore,
   fetchOrdersFromStore,
   fetchProductsFromStore,
+  fetchPromoConfigFromStore,
   saveProductToStore,
+  savePromoConfigToStore,
   updateOrderStatusInStore,
 } from "@/services/firebaseStore";
 
@@ -82,6 +84,10 @@ interface StoreContextValue {
   logout: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  promoConfig: PromoPopupConfig;
+  savePromoConfig: (config: PromoPopupConfig) => Promise<void>;
+  isOfferPopupOpen: boolean;
+  setIsOfferPopupOpen: (open: boolean) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -89,6 +95,18 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 const CART_STORAGE_KEY = "hostelers_bite_cart_v1";
 const ORDERS_STORAGE_KEY = "hostelers_bite_orders_v1";
 const PRODUCTS_STORAGE_KEY = "hostelers_bite_custom_products_v1";
+const PROMO_STORAGE_KEY = "hostelers_bite_promo_v1";
+
+export const DEFAULT_PROMO_CONFIG: PromoPopupConfig = {
+  enabled: true,
+  badgeText: "Special Welcome Offer",
+  title: "Enjoy 25% Off Your Healthy Snack Box!",
+  subtitle:
+    "Clean, zero-palm-oil roasted makhana, ragi laddoos, and millet mixes crafted by BAMS doctors for everyday energy.",
+  couponCode: "HOSTEL25",
+  discountPercent: 25,
+  minOrder: 0,
+};
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
@@ -97,6 +115,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>(SAMPLE_ORDERS);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [couponCode, setCouponCode] = useState("");
+  const [promoConfig, setPromoConfig] = useState<PromoPopupConfig>(DEFAULT_PROMO_CONFIG);
+  const [isOfferPopupOpen, setIsOfferPopupOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
@@ -121,6 +141,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           });
         }
       }
+
+      const savedPromo = localStorage.getItem(PROMO_STORAGE_KEY);
+      if (savedPromo) {
+        setPromoConfig(JSON.parse(savedPromo));
+      }
     } catch {
       // Ignore storage errors
     } finally {
@@ -128,13 +153,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Load catalog from Firestore when configured
+  // Load catalog & promo popup config from Firestore when configured
   useEffect(() => {
     fetchProductsFromStore().then((list) => {
       if (list.length > 0) setProducts(list);
     });
     fetchArticlesFromStore().then((list) => {
       if (list.length > 0) setArticles(list);
+    });
+    fetchPromoConfigFromStore().then((remotePromo) => {
+      if (remotePromo) setPromoConfig(remotePromo);
     });
   }, []);
 
@@ -262,12 +290,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const savePromoConfig = async (config: PromoPopupConfig) => {
+    const cleanConfig: PromoPopupConfig = {
+      ...config,
+      couponCode: config.couponCode.trim().toUpperCase() || "HOSTEL25",
+      discountPercent: Math.min(90, Math.max(1, Number(config.discountPercent) || 25)),
+      minOrder: Math.max(0, Number(config.minOrder) || 0),
+      updatedAt: new Date().toISOString(),
+    };
+    setPromoConfig(cleanConfig);
+    try {
+      localStorage.setItem(PROMO_STORAGE_KEY, JSON.stringify(cleanConfig));
+    } catch {
+      // Ignore
+    }
+    await savePromoConfigToStore(cleanConfig);
+    showToast(`Saved popup offer (${cleanConfig.couponCode} • ${cleanConfig.discountPercent}% OFF)`);
+  };
+
   const discountAmount = useMemo(() => {
-    if (!cartSubtotal) return 0;
+    if (!cartSubtotal || !couponCode) return 0;
+    const activePromoCode = promoConfig.couponCode.trim().toUpperCase();
+    if (couponCode === activePromoCode) {
+      if (promoConfig.minOrder > 0 && cartSubtotal < promoConfig.minOrder) {
+        return 0;
+      }
+      return Math.round(cartSubtotal * (promoConfig.discountPercent / 100));
+    }
     if (couponCode === "HOSTEL15") return Math.round(cartSubtotal * 0.15);
     if (couponCode === "BAMS10") return Math.round(cartSubtotal * 0.1);
     return 0;
-  }, [cartSubtotal, couponCode]);
+  }, [cartSubtotal, couponCode, promoConfig]);
 
   const deliveryFee = useMemo(() => {
     if (cartSubtotal === 0) return 0;
@@ -278,6 +331,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon = (code: string) => {
     const normalized = code.trim().toUpperCase();
+    const activePromoCode = promoConfig.couponCode.trim().toUpperCase();
+
+    if (normalized && normalized === activePromoCode) {
+      setCouponCode(activePromoCode);
+      if (promoConfig.minOrder > 0 && cartSubtotal > 0 && cartSubtotal < promoConfig.minOrder) {
+        return {
+          ok: true,
+          message: `${activePromoCode} saved! Add ₹${promoConfig.minOrder - cartSubtotal} more to unlock ${promoConfig.discountPercent}% off.`,
+        };
+      }
+      return {
+        ok: true,
+        message: `${activePromoCode} applied! ${promoConfig.discountPercent}% discount added.`,
+      };
+    }
     if (normalized === "HOSTEL15") {
       setCouponCode("HOSTEL15");
       return {
@@ -294,7 +362,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     return {
       ok: false,
-      message: "Try code HOSTEL15 (15% off) or BAMS10 (10% off).",
+      message: `Try code ${activePromoCode} (${promoConfig.discountPercent}% off) or HOSTEL15.`,
     };
   };
 
@@ -394,6 +462,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         logout,
         toastMessage,
         showToast,
+        promoConfig,
+        savePromoConfig,
+        isOfferPopupOpen,
+        setIsOfferPopupOpen,
       }}
     >
       {children}

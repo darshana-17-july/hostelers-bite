@@ -23,6 +23,7 @@ export function CartPage() {
     discountAmount,
     deliveryFee,
     cartTotal,
+    promoConfig,
   } = useStore();
 
   const [couponInput, setCouponInput] = useState("");
@@ -160,7 +161,7 @@ export function CartPage() {
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
-                    placeholder="Try HOSTEL15"
+                    placeholder={`Try ${promoConfig.couponCode}`}
                     className="w-full rounded-full border border-[#d7ccb8] bg-[#faf7f2] py-2 pl-9 pr-3 text-xs font-semibold uppercase text-[#1c231f] focus:border-[#1e4631] focus:outline-none"
                   />
                 </div>

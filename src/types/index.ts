@@ -123,3 +123,14 @@ export interface Enquiry {
   message: string;
   createdAt: string;
 }
+
+export interface PromoPopupConfig {
+  enabled: boolean;
+  badgeText: string;
+  title: string;
+  subtitle: string;
+  couponCode: string;
+  discountPercent: number;
+  minOrder: number;
+  updatedAt?: string;
+}

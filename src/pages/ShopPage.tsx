@@ -15,7 +15,7 @@ const GOALS: ("All Goals" | WellnessGoal)[] = [
 ];
 
 export function ShopPage() {
-  const { products } = useStore();
+  const { products, promoConfig } = useStore();
   const [searchParams] = useSearchParams();
   const initialCat = searchParams.get("category") as ProductCategory | null;
   const initialGoal = searchParams.get("goal") as WellnessGoal | null;
@@ -71,7 +71,8 @@ export function ShopPage() {
               </h1>
               <p className="mt-2 max-w-xl text-sm text-[#56625a] sm:text-base">
                 Every snack is slow-roasted in small batches with zero refined sugar
-                and zero palm oil. Use code <strong>HOSTEL15</strong> at checkout.
+                and zero palm oil. Use code <strong>{promoConfig.couponCode}</strong>{" "}
+                ({promoConfig.discountPercent}% off) at checkout.
               </p>
             </div>
 

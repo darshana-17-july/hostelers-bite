@@ -7,6 +7,7 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { ToastBanner } from "@/components/ToastBanner";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { OfferPopupModal } from "@/components/OfferPopupModal";
 import { HomePage } from "@/pages/HomePage";
 import { AboutPage } from "@/pages/AboutPage";
 import { ShopPage } from "@/pages/ShopPage";
@@ -35,6 +36,7 @@ export function App() {
         <div className="flex min-h-screen flex-col">
           <Navbar />
           <CartDrawer />
+          <OfferPopupModal />
           <ToastBanner />
           <main className="flex-1 pb-16 md:pb-0">
             <Routes>
